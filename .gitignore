@@ -1,0 +1,5 @@
+config.py
+last_uid.txt
+__pycache__/
+*.pyc
+.env
