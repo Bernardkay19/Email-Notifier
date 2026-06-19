@@ -8,6 +8,7 @@ from config import BOT_TOKEN, CHAT_ID, EMAIL, APP_PASSWORD
 last_uid = 0
 
 
+
 def send_telegram_message(text):
     """Send message to Telegram"""
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
@@ -44,6 +45,55 @@ def initialize_latest_uid():
     except Exception as e:
         print(f"Initialization Error: {e}")
 
+def extract_email_body(msg):
+    """Extract plain text body from email"""
+
+    if msg.is_multipart():
+
+        for part in msg.walk():
+
+            content_type = part.get_content_type()
+            content_disposition = str(
+                part.get("Content-Disposition")
+            )
+
+            if (
+                content_type == "text/plain"
+                and "attachment" not in content_disposition
+            ):
+
+                try:
+                    body = part.get_payload(
+                        decode=True
+                    ).decode(
+                        part.get_content_charset()
+                        or "utf-8",
+                        errors="ignore"
+                    )
+
+                    return body
+
+                except Exception:
+                    pass
+
+    else:
+
+        try:
+            body = msg.get_payload(
+                decode=True
+            ).decode(
+                msg.get_content_charset()
+                or "utf-8",
+                errors="ignore"
+            )
+
+            return body
+
+        except Exception:
+            pass
+
+    return "Unable to read email body."
+
 
 def check_emails():
     global last_uid
@@ -76,6 +126,15 @@ def check_emails():
 
                 from_header = msg.get("From", "")
                 subject = msg.get("Subject", "")
+                body = extract_email_body(msg)
+                date = msg.get("Date", "")
+
+                preview = (
+                    body.replace("\r", "")
+                        .replace("\n\n\n", "\n")
+                        .strip()
+                )
+                preview = preview[:500]
 
                 print("\nNew Email")
                 print(f"UID: {uid}")
@@ -94,8 +153,11 @@ def check_emails():
 
                     alert_text = (
                         "📧 AMALITECH ALERT\n\n"
-                        f"From: {from_header}\n"
-                        f"Subject: {subject}"
+                        f"From: {from_header}\n\n"
+                        f"Subject: {subject}\n\n"
+                        f"Date: {date}\n\n"
+                        f"Preview:\n\n"
+                        f"{preview}"
                     )
 
                     send_telegram_message(alert_text)
