@@ -3,11 +3,25 @@ import email
 import requests
 from imapclient import IMAPClient
 from config import BOT_TOKEN, CHAT_ID, EMAIL, APP_PASSWORD
+from email.header import decode_header
 
 # Track the latest email UID
 last_uid = 0
 
+def decode_mime_text(text):
+    decoded = decode_header(text)
+    result = ""
 
+    for part, encoding in decoded:
+        if isinstance(part, bytes):
+            result += part.decode(
+                encoding or "utf-8",
+                errors="ignore"
+            )
+        else:
+            result += part
+
+    return result
 
 def send_telegram_message(text):
     """Send message to Telegram"""
@@ -125,7 +139,7 @@ def check_emails():
                 msg = email.message_from_bytes(bytes_data)
 
                 from_header = msg.get("From", "")
-                subject = msg.get("Subject", "")
+                subject = decode_mime_text(msg.get("Subject", ""))
                 body = extract_email_body(msg)
                 date = msg.get("Date", "")
 
